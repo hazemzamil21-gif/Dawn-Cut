@@ -11,24 +11,36 @@ jobs:
           java-version: '17'
       - run: |
           set -e
-          APP_DIR=$(dirname "$(dirname "$(dirname "$(find . -name 'AndroidManifest.xml' | head -n1)")")")
+          MANIFEST=$(find . -path '*/src/main/AndroidManifest.xml' | head -n1)
+          echo "MANIFEST=$MANIFEST"
+          APP_DIR=$(dirname "$(dirname "$(dirname "$MANIFEST")")")
+          ROOT_DIR=$(dirname "$APP_DIR")
           echo "APP_DIR=$APP_DIR"
-          ls -la "$APP_DIR"
-          cat > "$APP_DIR/build.gradle" << 'EOF'
-          buildscript {
-            repositories { google(); mavenCentral() }
-            dependencies { classpath 'com.android.tools.build:gradle:8.5.2' }
+          echo "ROOT_DIR=$ROOT_DIR"
+          ls -la "$ROOT_DIR"
+
+          cat > "$ROOT_DIR/settings.gradle" << 'EOF'
+          pluginManagement {
+            repositories { google(); mavenCentral(); gradlePluginPortal() }
           }
-          allprojects {
+          dependencyResolutionManagement {
+            repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
             repositories { google(); mavenCentral() }
           }
-          EOF
-          cat > "$APP_DIR/settings.gradle" << 'EOF'
           rootProject.name = "Dawn-Cut"
           include ':app'
           EOF
-          cd "$APP_DIR"
-          gradle wrapper --gradle-version 8.7
+
+          if [ ! -f "$ROOT_DIR/build.gradle" ]; then
+            cat > "$ROOT_DIR/build.gradle" << 'EOF'
+            plugins {
+              id 'com.android.application' version '8.5.2' apply false
+            }
+            EOF
+          fi
+
+          cd "$ROOT_DIR"
+          gradle wrapper --gradle-version 8.7 --distribution-type bin
           ./gradlew assembleDebug --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
         with:
