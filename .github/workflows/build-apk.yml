@@ -10,23 +10,26 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: |
-          DIR=$(dirname "$(find . -name 'AndroidManifest.xml' | head -n1)")
-          ROOT=$(dirname "$(dirname "$DIR")")
-          echo "ROOT=$ROOT"
-          cat > "$ROOT/settings.gradle" << 'EOF'
-          pluginManagement {
-            repositories { google(); mavenCentral(); gradlePluginPortal() }
+          set -e
+          APP_DIR=$(dirname "$(dirname "$(dirname "$(find . -name 'AndroidManifest.xml' | head -n1)")")")
+          echo "APP_DIR=$APP_DIR"
+          ls -la "$APP_DIR"
+          cat > "$APP_DIR/build.gradle" << 'EOF'
+          buildscript {
+            repositories { google(); mavenCentral() }
+            dependencies { classpath 'com.android.tools.build:gradle:8.5.2' }
           }
-          dependencyResolutionManagement {
-            repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
+          allprojects {
             repositories { google(); mavenCentral() }
           }
+          EOF
+          cat > "$APP_DIR/settings.gradle" << 'EOF'
           rootProject.name = "Dawn-Cut"
           include ':app'
           EOF
-          cd "$ROOT"
+          cd "$APP_DIR"
           gradle wrapper --gradle-version 8.7
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: dawn-cut-apk
